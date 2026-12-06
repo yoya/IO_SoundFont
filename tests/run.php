@@ -573,6 +573,20 @@ $out = ob_get_clean();
 check('dump hexdump: added chunk', 1, preg_match('/    ICRD: \(size:6\)\n  LIST=>sdta\n/', $out));
 
 /*
+ * build: chunk and LIST sizes recomputed after an edit that changes a size
+ */
+$sf = parseSF2($bank);
+$sf->sfbk['INFO']['INAM']->parseChunkData();
+$sf->sfbk['INFO']['INAM']->detail['sfName'] = 'A Longer Bank Name'; // 12 -> 20 bytes (zstr, even)
+$built = $sf->build();
+check('edit size: length', strlen($bank) + 8, strlen($built));
+check('edit size: RIFF size', array(1 => strlen($built) - 8), unpack('V', substr($built, 4, 4)));
+check('edit size: INFO LIST size', array(1 => 0xac + 8), unpack('V', substr($built, 16, 4)));
+$p = strpos($built, 'INAM');
+check('edit size: INAM chunk', 'INAM'.pack('V', 20)."A Longer Bank Name\0\0", substr($built, $p, 28));
+check('edit size: rest unchanged', substr($bank, strpos($bank, 'INAM') + 20), substr($built, $p + 28));
+
+/*
  * generator names follow the SoundFont 2 specification
  */
 foreach (array(20 => 'unused4', 31 => 'keynumToModEnvHold', 32 => 'keynumToModEnvDecay',
