@@ -10,6 +10,13 @@ if (is_readable($root.'/vendor/autoload.php')) {
     require_once $root.'/vendor/autoload.php';
 }
 set_include_path($root.PATH_SEPARATOR.get_include_path());
+// absolute include_path entries (other than "."): child processes run in other directories
+$paths = array();
+foreach (explode(PATH_SEPARATOR, get_include_path()) as $path) {
+    $real = ($path === '.') ? false : realpath($path);
+    $paths []= ($real === false) ? $path : $real;
+}
+set_include_path(implode(PATH_SEPARATOR, $paths));
 require_once 'IO/SoundFont.php';
 require_once 'IO/SoundFont/WaveData.php';
 
