@@ -85,11 +85,12 @@ function sf2($opts = array()) {
 }
 
 // run php in a child process in directory $cwd
-function runPHP($args, $cwd) {
+function runPHP($args, $cwd, $stdin = '') {
     $cmd = array(PHP_BINARY, '-d', 'display_errors=stderr',
                  '-d', 'include_path='.get_include_path());
     $cmd = implode(' ', array_map('escapeshellarg', array_merge($cmd, $args)));
     $proc = proc_open($cmd, array(array('pipe', 'r'), array('pipe', 'w'), array('pipe', 'w')), $pipes, $cwd);
+    fwrite($pipes[0], $stdin);
     fclose($pipes[0]);
     $stdout = stream_get_contents($pipes[1]);
     $stderr = stream_get_contents($pipes[2]);
@@ -585,6 +586,19 @@ check('edit size: INFO LIST size', array(1 => 0xac + 8), unpack('V', substr($bui
 $p = strpos($built, 'INAM');
 check('edit size: INAM chunk', 'INAM'.pack('V', 20)."A Longer Bank Name\0\0", substr($built, $p, 28));
 check('edit size: rest unchanged', substr($bank, strpos($bank, 'INAM') + 20), substr($built, $p + 28));
+
+/*
+ * sample/sfrebuild.php
+ */
+list($status, $stdout, $stderr) = runPHP(array("$root/sample/sfrebuild.php"), $root);
+check('sfrebuild no argument: usage', array(1, 0), array($status, strpos($stdout, 'Usage: php sfrebuild.php')));
+list($status, $stdout, $stderr) = runPHP(array('-d', 'error_reporting='.E_ALL, "$root/sample/sfrebuild.php", '-f', "$datadir/bank.sf2"), $root);
+check('sfrebuild: exit status, stderr', array(0, ''), array($status, $stderr));
+check('sfrebuild: output', md5($bank), md5($stdout));
+list($status, $stdout, $stderr) = runPHP(array('-d', 'error_reporting='.E_ALL, "$root/sample/sfrebuild.php", '-f', '-'), $root, $bank);
+check('sfrebuild stdin: output', md5($bank), md5($stdout));
+list($status, $stdout, $stderr) = runPHP(array('-d', 'error_reporting='.E_ALL, "$root/sample/sfrebuild.php", '-f', "$datadir/not_list.sf2"), $root);
+check('sfrebuild not_list: exit status, message', array(1, '', "non LIST fourcc\n"), array($status, $stdout, $stderr));
 
 /*
  * generator names follow the SoundFont 2 specification
