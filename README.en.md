@@ -43,6 +43,14 @@ RIFF=>sfbk
 (omit)
 ```
 
+The file name can also be given as `-f test.sf2`. With `-h`, the original bytes of the RIFF header, of each LIST header and of each sub-chunk (header and data) are printed as a hex dump after their information.
+
+- sfrebuild.php (builds the .sf2 again from the parsed content and writes it to standard output; `-f -` reads standard input)
+
+```
+% php vendor/yoya/io_soundfont/sample/sfrebuild.php -f test.sf2 > out.sf2
+```
+
 - sftree.php (tree from each preset down to its samples)
 
 ```
@@ -113,7 +121,7 @@ sample[1]: EOS rate:0
 | `IO_SoundFont_WaveData` | Wraps PCM data into a WAV file |
 | `IO_Bit` (separate package) | Byte and bit level reading and writing |
 
-- `parse()` fills `sfbk` with, for each LIST, an array of sub-chunk ID → `IO_SoundFont_Chunk`. Each chunk holds its raw data (`data`).
+- `parse()` fills `sfbk` with, for each LIST, an array of sub-chunk ID → `IO_SoundFont_Chunk`. Each chunk holds its raw data (`data`) and its position in the input (`_offset`). The LIST positions are in `_listOffsets` and the input itself in `_sfdata` (all for the hex dump of `dump()`).
 - `parseChunkData()` (called by `dump()` and `analyze()`) interprets the data into an array of records (`detail`). `data` is kept.
 - `analyze()` interprets the pdta chunks into `pdtaMap`.
   - `pdtaMap['phdr']` is indexed as `[bank][preset number]`. It does not include the terminal record (EOP).

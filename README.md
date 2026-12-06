@@ -43,6 +43,14 @@ RIFF=>sfbk
 (omit)
 ```
 
+ファイル名は `-f test.sf2` でも渡せます。`-h` を付けると、RIFF ヘッダ・各 LIST のヘッダ・各サブチャンク (ヘッダと中身) の元のバイト列を、それぞれの情報の後に 16 進ダンプで出します。
+
+- sfrebuild.php (parse した内容から .sf2 を組み立て直して標準出力に出す。`-f -` で標準入力から読む)
+
+```
+% php vendor/yoya/io_soundfont/sample/sfrebuild.php -f test.sf2 > out.sf2
+```
+
 - sftree.php (プリセットからサンプルまでを辿った木構造)
 
 ```
@@ -113,7 +121,7 @@ sample[1]: EOS rate:0
 | `IO_SoundFont_WaveData` | PCM データを WAV ファイルにする |
 | `IO_Bit` (別パッケージ) | バイト・ビット単位の読み書き |
 
-- `parse()` は `sfbk` に、LIST ごとにサブチャンク ID → `IO_SoundFont_Chunk` の配列を入れます。各チャンクは生のデータ (`data`) を持ちます。
+- `parse()` は `sfbk` に、LIST ごとにサブチャンク ID → `IO_SoundFont_Chunk` の配列を入れます。各チャンクは生のデータ (`data`) と入力の中での位置 (`_offset`) を持ちます。LIST の位置は `_listOffsets`、入力そのものは `_sfdata` に入ります (どれも `dump()` の 16 進ダンプ用)。
 - `parseChunkData()` (`dump()` と `analyze()` が呼ぶ) は、データをレコードの配列 (`detail`) に解釈します。`data` はそのまま残ります。
 - `analyze()` は pdta のチャンクを解釈して `pdtaMap` に入れます。
   - `pdtaMap['phdr']` は `[バンク][プリセット番号]` でプリセットを引ける形です。最後の終端レコード (EOP) は含みません。
