@@ -9,10 +9,12 @@ class IO_SoundFont_Chunk {
     var $data = null;
     var $detail = null;
     var $_detailParsed = null; // detail as parsed, to see if it was edited
+    var $_offset = null; // chunk offset in the input, for hexdump
     function getDataSize() {
         return strlen($this->data);
     }
     function parse($reader) {
+        list($this->_offset, $dummy) = $reader->getOffset();
         $this->id = $reader->getData(4); // fourcc
         $size = $reader->getUI32LE();
         $this->data = $reader->getData($size);
@@ -244,7 +246,7 @@ class IO_SoundFont_Chunk {
         }
         return $writer->output();
     }
-    function dump() {
+    function dump($opts = array()) {
         $id = $this->id;
         $data = $this->data;
         $size = strlen($data);
@@ -252,6 +254,10 @@ class IO_SoundFont_Chunk {
         $this->parseChunkData();
         if (isset($this->detail)) {
             $this->dumpChunkData();
+        }
+        if ((empty($opts['hexdump']) === false) && isset($opts['bitio']) &&
+            (is_null($this->_offset) === false)) {
+            $opts['bitio']->hexdump($this->_offset, 8 + $size); // header and data
         }
     }
     function dumpChunkData() {

@@ -519,6 +519,60 @@ array_map('unlink', glob("$tmpdir/*"));
 rmdir($tmpdir);
 
 /*
+ * -h: hexdump of the RIFF header, each LIST header and each sub-chunk
+ */
+// hexdump lines (column header and 0x... rows) removed
+function stripHexdump($out) {
+    return preg_replace('/^(             0  1  2 .*|0x[0-9a-f]{8} .*)\n/m', '', $out);
+}
+$hexHeader = "             0  1  2  3  4  5  6  7   8  9  a  b  c  d  e  f  0123456789abcdef\n";
+list($status, $plain, $stderr) = runPHP(array('-d', 'error_reporting='.E_ALL, "$root/sample/sfdump.php", "$datadir/bank.sf2"), $root);
+$sf = parseSF2($bank);
+$count = 1 + 3; // RIFF header, LIST headers
+foreach ($sf->sfbk as $chunkLIST) {
+    $count += count($chunkLIST);
+}
+foreach (array('-h first' => array('-h', "$datadir/bank.sf2"), '-h last' => array("$datadir/bank.sf2", '-h'),
+               '-f' => array('-h', '-f', "$datadir/bank.sf2")) as $name => $args) {
+    list($status, $stdout, $stderr) = runPHP(array_merge(array('-d', 'error_reporting='.E_ALL, "$root/sample/sfdump.php"), $args), $root);
+    check("sfdump $name: exit status, stderr", array(0, ''), array($status, $stderr));
+    check("sfdump $name: same dump without the hexdump", $plain, stripHexdump($stdout));
+    check("sfdump $name: a hexdump per chunk and header", $count, substr_count($stdout, $hexHeader));
+}
+check('sfdump -h: RIFF and INFO headers', 0, strpos($stdout, "RIFF=>sfbk\n".$hexHeader
+      ."0x00000000  52 49 46 46 04 04 00 00  73 66 62 6b              RIFF    sfbk\n  LIST=>INFO\n".$hexHeader
+      ."0x00000000                                       4c 49 53 54              LIST\n"
+      ."0x00000010  ac 00 00 00 49 4e 46 4f                              INFO\n    ifil: (size:4)\n      sfVersion: 2.04\n".$hexHeader
+      ."0x00000010                           69 66 69 6c 04 00 00 00          ifil    \n"
+      ."0x00000020  02 00 04 00 "));
+list($status, $stdout, $stderr) = runPHP(array('-d', 'error_reporting='.E_ALL, "$root/sample/sfdump.php", '-f', "$datadir/bank.sf2"), $root);
+check('sfdump -f: same as the old form', array(0, $plain), array($status, $stdout));
+list($status, $stdout, $stderr) = runPHP(array('-d', 'error_reporting='.E_ALL, "$root/sample/sfdump.php"), $root);
+check('sfdump no argument: usage', array(1, 0), array($status, strpos($stdout, 'Usage: php sfdump.php')));
+// dump(): smpl hexdump covers the chunk header and all samples
+ob_start();
+$sf->dump(array('hexdump' => true));
+$out = ob_get_clean();
+check('dump hexdump: same as sfdump -h', stripHexdump($out), $plain);
+$smplOffset = strpos($bank, 'smpl');
+check('dump hexdump: smpl', $sf->sfbk['sdta']['smpl']->_offset, $smplOffset);
+$smplHex = substr($out, strpos($out, 'Samples/2: 140'), strpos($out, '  LIST=>pdta') - strpos($out, 'Samples/2: 140'));
+$last = $smplOffset + 8 + 280 - 1; // last byte of the chunk
+check('dump hexdump: smpl rows', array(true, false), array(strpos($smplHex, sprintf("0x%08x  ", $smplOffset & ~15)) !== false,
+                                                          strpos($smplHex, sprintf("0x%08x  ", ($last & ~15) + 16)) !== false));
+check('dump hexdump: smpl row count', (($last & ~15) - ($smplOffset & ~15)) / 16 + 1, preg_match_all('/^0x/m', $smplHex, $m));
+// a chunk added without parse: no hexdump for it
+$sf = parseSF2(sf2());
+$chunk = new IO_SoundFont_Chunk();
+$chunk->id = 'ICRD';
+$chunk->data = "2026\0\0";
+$sf->sfbk['INFO']['ICRD'] = $chunk;
+ob_start();
+$sf->dump(array('hexdump' => true));
+$out = ob_get_clean();
+check('dump hexdump: added chunk', 1, preg_match('/    ICRD: \(size:6\)\n  LIST=>sdta\n/', $out));
+
+/*
  * generator names follow the SoundFont 2 specification
  */
 foreach (array(20 => 'unused4', 31 => 'keynumToModEnvHold', 32 => 'keynumToModEnvDecay',

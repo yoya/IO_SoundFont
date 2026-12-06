@@ -19,7 +19,11 @@ require_once dirname(__FILE__).'/SoundFont/Sample.php';
 class IO_SoundFont {
     var $sfbk = null;
     var $pdtaMap = array(); // for analyze
+    var $_sfdata = null; // the input, for hexdump
+    var $_listOffsets = array(); // 'INFO', 'sdta', 'pdta' => LIST offset in the input
     function parse($sfdata) {
+        $this->_sfdata = $sfdata;
+        $this->_listOffsets = array();
         $reader = new IO_Bit();
         $reader->input($sfdata);
         $length = strlen($sfdata);
@@ -35,8 +39,11 @@ class IO_SoundFont {
         if ($id !== 'sfbk') {
             throw new IO_SoundFont_Exception("non sfbk fourcc");
         }
+        list($this->_listOffsets['INFO'], $dummy) = $reader->getOffset();
         $info = $this->parseChunkLIST($reader);
+        list($this->_listOffsets['sdta'], $dummy) = $reader->getOffset();
         $sdta = $this->parseChunkLIST($reader);
+        list($this->_listOffsets['pdta'], $dummy) = $reader->getOffset();
         $pdta = $this->parseChunkLIST($reader);
         $this->sfbk = array(
             'INFO' => $info, 'sdta' => $sdta, 'pdta' => $pdta
@@ -68,12 +75,25 @@ class IO_SoundFont {
         return $chunkLIST;
     }
 
-    function dump() {
+    function dump($opts = array()) {
+        if (empty($opts['hexdump']) === false) {
+            $bitio = new IO_Bit();
+            $bitio->input($this->_sfdata);
+            $opts['bitio'] = $bitio; // for chunks
+        } else {
+            $opts['hexdump'] = false;
+        }
         echo "RIFF=>sfbk".PHP_EOL;
+        if ($opts['hexdump']) {
+            $bitio->hexdump(0, 12); // 'RIFF' size 'sfbk'
+        }
         foreach ($this->sfbk as $list_id => $chunkLIST) {
             echo "  LIST=>$list_id".PHP_EOL;
+            if ($opts['hexdump'] && isset($this->_listOffsets[$list_id])) {
+                $bitio->hexdump($this->_listOffsets[$list_id], 12); // 'LIST' size id
+            }
             foreach ($chunkLIST as $chunk) {
-                $chunk->dump();
+                $chunk->dump($opts);
             }
         }
     }
