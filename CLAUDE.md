@@ -34,7 +34,7 @@ SoundFont 2 (.sf2) を解釈する PHP ライブラリ (IO_Bit に依存)。本�
 5. タグ
    - 前回と同じ形式 (`1.1.0` のように v なし、3 桁) でタグを打ち、ブランチと一緒に公開する。それより前のタグ (`1.0.2-stable-20130609030101` など) は PEAR 時代の形式で、今は使わない。
 6. GitHub リリース
-   - 過去のリリースがある (`1.1.0` "composer support")。
+   - 2.0.0 から、版ごとに GitHub リリースを作っている (それより前は `1.1.0` "composer support" のみ)。
    - タイトルは変更の要約にし、利用者が読んで分かる言葉で書く。
 7. Wiki
    - Wiki は別リポジトリ (`git@github.com:yoya/IO_SoundFont.wiki.git`)。Home (紹介・インストール・ページ一覧)、Design (設計・実装詳細・既知の制限)、Usage (コード例)、API (メソッド一覧)、Samples (sample/ のスクリプトの使い方) のページがある。
