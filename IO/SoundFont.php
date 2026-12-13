@@ -23,6 +23,7 @@ class IO_SoundFont {
     var $_listOffsets = array(); // 'INFO', 'sdta', 'pdta' => LIST offset in the input
     function parse($sfdata) {
         $this->_sfdata = $sfdata;
+        $this->pdtaMap = array();
         $this->_listOffsets = array();
         $reader = new IO_Bit();
         $reader->input($sfdata);
@@ -59,19 +60,23 @@ class IO_SoundFont {
         $size_LIST = $reader->getUI32LE();
         $id_LIST = $reader->getData(4); // 'INFO' or 'sdta' or 'pdta'
         $chunkLIST = array();
-        for ($remain = $size_LIST - 4; $remain >= 8 ; $remain -= (8 + $size)) {
+        $remain = $size_LIST - 4;
+        while ($remain >= 8) {
             $chunk = new IO_SoundFont_Chunk();
             $chunk->parse($reader);
-            $chunkLIST[$chunk->id]= $chunk;
             $size = $chunk->getDataSize();
+            $remain -= 8 + $size + ($size % 2);
+            if ($remain < 0) {
+                throw new IO_SoundFont_Exception("chunk {$chunk->id} exceeds LIST $id_LIST");
+            }
+            if ($size % 2) {
+                $chunk->_pad = $reader->getData(1);
+            }
+            $chunkLIST[$chunk->id] = $chunk;
         }
-        /*
-        if ($remain > 0) {
-            fprintf(STDERR, "parseChunkLIST: remain(%d) > 0 data:%s)\n",
-            $remain, $reader->getData($remain));
-            
+        if ($remain != 0) {
+            throw new IO_SoundFont_Exception("invalid LIST size for $id_LIST");
         }
-        */
         return $chunkLIST;
     }
 
@@ -124,6 +129,9 @@ class IO_SoundFont {
             $writer->putData($chunk->id);
             $writer->putUI32LE(strlen($data));
             $writer->putData($data);
+            if (strlen($data) % 2) {
+                $writer->putData($chunk->_pad, 1);
+            }
         }
         list($nextOfData, $dummy) = $writer->getOffset();
         $size = $nextOfData - $startOfSize - 4;
@@ -132,7 +140,7 @@ class IO_SoundFont {
     }
 
     function analyze() {
-        $pdtaMap = array();
+        $this->pdtaMap = array();
         foreach ($this->sfbk['pdta'] as $id => $pdtaEntry) {
             $this->sfbk['pdta'][$id]->parseChunkData();
         }
@@ -141,9 +149,7 @@ class IO_SoundFont {
         }
     }
     function tree() {
-        if (isset($this->banks) === false) {
-            $this->analyze();
-        }
+        $this->analyze();
         $banks = $this->pdtaMap['phdr'];
         foreach ($banks as $bankIdx => $bank) {
             echo "Bank: idx:$bankIdx".PHP_EOL;

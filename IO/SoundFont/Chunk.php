@@ -9,6 +9,7 @@ class IO_SoundFont_Chunk {
     var $data = null;
     var $detail = null;
     var $_detailParsed = null; // detail as parsed, to see if it was edited
+    var $_pad = "\0"; // RIFF alignment byte, outside the chunk size
     var $_offset = null; // chunk offset in the input, for hexdump
     function getDataSize() {
         return strlen($this->data);
