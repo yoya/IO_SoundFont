@@ -127,6 +127,7 @@ sample[1]: EOS rate:0
   - `pdtaMap['phdr']` is indexed as `[bank][preset number]`. It does not include the terminal record (EOP).
   - The others (`pbag`, `inst`, `ibag`, `shdr`, ...) are record arrays, with the end of each index range computed from the next record, such as `_GenNdxEnd` and `_InstBagNdxEnd`.
 - Generator values (`Amount`) are read unsigned for the indexes instrument and sampleID and for the unused / reserved generators, and signed for all others.
+- An odd-length subchunk retains its RIFF padding byte separately. A subchunk extending beyond the LIST raises an exception.
 - `build()` recomputes the LIST and RIFF sizes. A chunk whose `detail` was changed after `parseChunkData()` is built from `detail` (names are NUL padded); the others are written from `data` as they are. Without changes, the output is identical to the input.
 - `tree()` walks the `analyze()` result as preset → bag → generator (→ instrument → bag → generator → sample) and prints it.
 

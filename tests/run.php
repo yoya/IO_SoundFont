@@ -608,5 +608,15 @@ foreach (array(20 => 'unused4', 31 => 'keynumToModEnvHold', 32 => 'keynumToModEn
     check("generator name $oper", "genOper:$oper($name) Amount:0", IO_SoundFont_Generator::string(array('sfGenOper' => $oper, 'Amount' => 0)));
 }
 
+$odd = sf2(array('info' => chunk('XTRA', 'abc')."\x7f".chunk('INAM', "ABC\0")));
+$sf = parseSF2($odd);
+check('odd INFO followed by INAM', "ABC\0", $sf->sfbk['INFO']['INAM']->data);
+check('retain original RIFF pad', $odd, $sf->build());
+$sf->sfbk['INFO']['XTRA']->data = 'abcd';
+check('drop RIFF pad after edit', sf2(array('info' => chunk('XTRA', 'abcd').chunk('INAM', "ABC\0"))), $sf->build());
+$sf->analyze();
+$sf->parse(sf2());
+check('parsed bank invalidates old pdtaMap', array(), $sf->pdtaMap);
+
 echo "passed: $passed, failed: $failed".PHP_EOL;
 exit($failed ? 1 : 0);
